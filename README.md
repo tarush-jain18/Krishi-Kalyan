@@ -125,9 +125,10 @@ docker run --env-file .env -e PORT=8000 -p 8000:8000 krishi-kalyan
 
 Interactive docs at `/docs`.
 
-## Author
+## Authors
 
-Built by [Tarush Jain](https://github.com/tarush-jain18).
+- [Tarush Jain](https://github.com/tarush-jain18)
+- [Tanishka Singh](https://github.com/Tanscode24)
 
 ## License
 
