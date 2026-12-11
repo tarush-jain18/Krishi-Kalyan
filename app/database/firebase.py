@@ -64,4 +64,11 @@ class FirebaseClient:
 
 
 firebase_client = FirebaseClient()
-db = firebase_client.db
+
+
+def __getattr__(name: str):
+    # `from app.database.firebase import db` still works, but the Firestore
+    # client is created only when first accessed, not at import time.
+    if name == "db":
+        return firebase_client.db
+    raise AttributeError(name)

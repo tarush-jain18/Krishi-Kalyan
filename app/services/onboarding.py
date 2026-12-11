@@ -78,7 +78,7 @@ LANGUAGES = [
 ]
 
 # Build a fast lookup: code → entry
-_LANG_BY_CODE: Dict[str, Dict] = {l["code"]: l for l in LANGUAGES}
+_LANG_BY_CODE: Dict[str, Dict] = {lang["code"]: lang for lang in LANGUAGES}
 
 # ---------------------------------------------------------------------------
 # Translations

@@ -30,9 +30,8 @@ Design principles
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from enum import Enum, auto
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from google.cloud.firestore_v1 import SERVER_TIMESTAMP
 

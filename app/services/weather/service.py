@@ -28,16 +28,33 @@ class WeatherService:
             self._client = OpenWeatherClient()
         return self._client
 
-    def get_current_weather(self,district: str,latitude: float,longitude: float,) -> WeatherSnapshot:
+    def get_current_weather(
+        self,
+        district: str,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+    ) -> WeatherSnapshot:
+        """Current weather for a district.
+
+        Recent rainfall comes from NASA POWER and needs coordinates; without them
+        rainfall is reported as 0.0 and a warning is logged.
+        """
         normalized_district = self._normalize_district(district)
 
         try:
             payload = self.client.get_current_weather(normalized_district)
             response = OpenWeatherCurrentResponse.model_validate(payload)
-            rainfall = nasa_client.get_recent_rainfall(
-                latitude=latitude,
-                longitude=longitude,
-            )
+            if latitude is not None and longitude is not None:
+                rainfall = nasa_client.get_recent_rainfall(
+                    latitude=latitude,
+                    longitude=longitude,
+                )
+            else:
+                logger.warning(
+                    "No coordinates for district=%s; recent rainfall set to 0.0",
+                    normalized_district,
+                )
+                rainfall = 0.0
 
             weather = self._build_current_weather(
                 district=normalized_district,
@@ -100,11 +117,16 @@ class WeatherService:
                 },
             ) from exc
 
-    def get_weather_advisory(self, district: str) -> WeatherAdvisory:
+    def get_weather_advisory(
+        self,
+        district: str,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
+    ) -> WeatherAdvisory:
         normalized_district = self._normalize_district(district)
         logger.info("Generating weather advisory district=%s", normalized_district)
 
-        current_weather = self.get_current_weather(normalized_district)
+        current_weather = self.get_current_weather(normalized_district, latitude, longitude)
         forecast = self.get_forecast(normalized_district)
         advisories = self._generate_advisories(
             current_weather=current_weather,

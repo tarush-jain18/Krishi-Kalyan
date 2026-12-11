@@ -1,54 +1,67 @@
 import json
-import tempfile
+import logging
 import os
-import ee
+from typing import Any, Dict, Optional
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
+
+DEFAULT_CREDENTIALS_PATH = "app/credentials/earth_engine.json"
+
+
+def classify_ndvi(ndvi: float) -> str:
+    """Coarse vegetation-health label for a mean NDVI value."""
+    if ndvi > 0.7:
+        return "Excellent"
+    if ndvi > 0.5:
+        return "Healthy"
+    if ndvi > 0.3:
+        return "Moderate"
+    return "Poor"
+
 
 class EarthEngineService:
+    """Sentinel-2 NDVI lookup via Google Earth Engine.
 
-    def __init__(self):
+    Earth Engine is initialised lazily on the first request, so importing the app
+    does not require credentials. Credentials come from EARTH_ENGINE_CREDENTIALS
+    (service-account JSON string) or app/credentials/earth_engine.json.
+    """
 
-        service_account = os.getenv("EARTH_ENGINE_SERVICE_ACCOUNT")
-        credentials_json = os.getenv("EARTH_ENGINE_CREDENTIALS")
+    def __init__(self) -> None:
+        self._initialized = False
 
-        print("SERVICE ACCOUNT ENV:", repr(service_account))
-        print("CREDENTIAL JSON ENV EXISTS:", credentials_json is not None)
+    def _initialize(self) -> None:
+        if self._initialized:
+            return
 
-        if credentials_json and credentials_json.strip():
+        import ee
 
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                suffix=".json",
-                delete=False,
-            ) as f:
-                f.write(credentials_json)
-                credential_path = f.name
+        key_data: Optional[str] = os.getenv("EARTH_ENGINE_CREDENTIALS") or None
+        if key_data is None:
+            if not os.path.exists(DEFAULT_CREDENTIALS_PATH):
+                raise RuntimeError(
+                    "Earth Engine credentials not configured "
+                    "(set EARTH_ENGINE_CREDENTIALS or add app/credentials/earth_engine.json)"
+                )
+            with open(DEFAULT_CREDENTIALS_PATH, encoding="utf-8") as f:
+                key_data = f.read()
 
-        else:
-
-            credential_path = "app/credentials/earth_engine.json"
-
-        print("Credential path:", credential_path)
-
-        with open(credential_path) as f:
-            print("First character:", repr(f.read(1)))
-
-        credentials = ee.ServiceAccountCredentials(
-            service_account or json.load(open(credential_path))["client_email"],
-            credential_path,
-        )
-
+        service_account = os.getenv("EARTH_ENGINE_SERVICE_ACCOUNT") or json.loads(key_data)["client_email"]
+        credentials = ee.ServiceAccountCredentials(service_account, key_data=key_data)
         ee.Initialize(credentials)
+        self._initialized = True
+        logger.info("Earth Engine initialized for %s", service_account)
 
-        print("Earth Engine initialized")
-
-    def get_crop_health(self, latitude, longitude):
+    def get_crop_health(self, latitude: float, longitude: float) -> Dict[str, Any]:
+        """Return {"ndvi": float|None, "crop_health": str|None, "status": str}."""
+        self._initialize()
+        import ee
 
         point = ee.Geometry.Point([longitude, latitude])
-
         area = point.buffer(100).bounds()
 
         image = (
@@ -60,38 +73,22 @@ class EarthEngineService:
             .first()
         )
 
-        ndvi = image.normalizedDifference(["B8", "B4"]).rename("NDVI")
-
         ndvi_value = (
-            ndvi.reduceRegion(
-                reducer=ee.Reducer.mean(),
-                geometry=area,
-                scale=10
-            )
+            image.normalizedDifference(["B8", "B4"])
+            .rename("NDVI")
+            .reduceRegion(reducer=ee.Reducer.mean(), geometry=area, scale=10)
             .get("NDVI")
             .getInfo()
         )
 
         if ndvi_value is None:
-            return {
-                "status": "No satellite data available"
-            }
-
-        if ndvi_value > 0.7:
-            health = "Excellent"
-
-        elif ndvi_value > 0.5:
-            health = "Healthy"
-
-        elif ndvi_value > 0.3:
-            health = "Moderate"
-
-        else:
-            health = "Poor"
+            # Always return the same keys so callers can rely on them.
+            return {"ndvi": None, "crop_health": None, "status": "No satellite data available"}
 
         return {
             "ndvi": round(ndvi_value, 3),
-            "crop_health": health
+            "crop_health": classify_ndvi(ndvi_value),
+            "status": "ok",
         }
 
 

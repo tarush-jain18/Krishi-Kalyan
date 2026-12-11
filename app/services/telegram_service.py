@@ -11,7 +11,7 @@ settings.TELEGRAM_BOT_TOKEN — no new HTTP clients created.
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import httpx
 

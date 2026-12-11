@@ -25,7 +25,6 @@ Environment variables required:
 import logging
 import os
 import time
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -59,6 +58,8 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 BACKEND_URL: str = os.getenv("BACKEND_URL", "http://localhost:8000")
+# Must match EXPERT_API_KEY on the backend.
+EXPERT_API_KEY: str = os.getenv("EXPERT_API_KEY", "")
 COLLECTION: str = "expert_requests"
 REFRESH_SECONDS: int = int(os.getenv("STREAMLIT_REFRESH_SECONDS", "5"))
 
@@ -105,7 +106,7 @@ def _send_reply(ticket_id: str, reply_text: str) -> bool:
         "expert_reply": reply_text,
     }
     try:
-        response = requests.post(url, json=payload, timeout=15)
+        response = requests.post(url, json=payload, headers={"X-API-Key": EXPERT_API_KEY}, timeout=15)
         data = response.json()
         if data.get("success"):
             logger.info(

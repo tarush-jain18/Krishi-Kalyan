@@ -4,7 +4,6 @@ from app.ml.irrigation_predictor import irrigation_predictor
 
 
 class ModelManager:
-
     def __init__(self):
         self.crop = crop_predictor
         self.fertilizer = fertilizer_predictor
@@ -15,6 +14,7 @@ class ModelManager:
     def pest(self):
         if self._pest is None:
             from app.ml.pest_predictor import pest_predictor
+
             self._pest = pest_predictor
         return self._pest
 

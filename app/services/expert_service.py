@@ -27,7 +27,6 @@ from typing import Any, Dict, Optional
 
 from app.core.exceptions import FirestoreException
 from app.database.firestore import firestore_service
-from app.services.telegram_service import send_message_with_keyboard, send_message
 
 logger = logging.getLogger(__name__)
 
@@ -129,19 +128,13 @@ def _build_ticket(
         or ""
     )
     season = farm.get("season") or village.get("season") or ""
-    from pprint import pprint
-
-    print("\n===== WEATHER MAP =====")
-    pprint(weather_map)
-
-    print("\n===== SOIL MAP =====")
-    pprint(soil_map)
-
-    print("\n===== SATELLITE MAP =====")
-    pprint(satellite_map)
-
-    print("\n===== SNAPSHOT =====")
-    pprint(snapshot)
+    logger.debug(
+        "Expert ticket inputs weather=%s soil=%s satellite=%s snapshot=%s",
+        weather_map,
+        soil_map,
+        satellite_map,
+        snapshot,
+    )
     if isinstance(ai_response, tuple):
         ai_response = ai_response[0]
     ticket: Dict[str, Any] = {
@@ -240,16 +233,13 @@ class ExpertService:
 
         try:
             doc_ref = self._db.client.collection(_COLLECTION).document()
-            from pprint import pprint
-            print("\n========== TICKET ==========")
-
-            for key, value in ticket.items():
-                print(f"{key}: {type(value)}")
-                if not isinstance(value, (str, int, float, bool, dict, list, type(None))):
-                    print(">>> NON-SERIALIZABLE FIELD:", key)
-                    pprint(value)
-
-            print("============================\n")
+            non_serializable = [
+                key
+                for key, value in ticket.items()
+                if not isinstance(value, (str, int, float, bool, dict, list, type(None)))
+            ]
+            if non_serializable:
+                logger.warning("Ticket has non-serializable fields: %s", non_serializable)
             doc_ref.set(ticket)
             logger.info(
                 "Expert ticket created doc_id=%s ticket_id=%s",

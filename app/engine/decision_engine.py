@@ -54,7 +54,7 @@ _HINGLISH_KEYWORDS: frozenset = frozenset({
     "kar", "nahi", "nai", "mat", "bhi", "aur", "ya", "toh", "toh",
     # Farm-specific
     "fasal", "khet", "beej", "pani", "khad", "keetnashak", "rog",
-    "dawaai", "dawai", "spray", "mitti", "baarish", "dhoop",
+    "dawaai", "dawai", "mitti", "baarish", "dhoop",
     # Pronouns / conjunctions
     "mera", "meri", "mere", "mujhe", "aap", "apna", "apni",
     "unka", "unki", "yeh", "woh", "isko", "usko",
@@ -62,6 +62,9 @@ _HINGLISH_KEYWORDS: frozenset = frozenset({
     "bahut", "thoda", "jyada", "kam", "accha", "theek", "sahi",
     "bilkul", "pakka", "kal", "aaj", "abhi",
 })
+
+# Used when a farmer sends a photo without any text.
+DEFAULT_IMAGE_MESSAGE = "Please check this crop photo for pests or disease."
 
 # Minimum number of Hinglish keywords that must appear to classify as Hinglish.
 # 2 is conservative enough to avoid classifying short English messages.
@@ -105,10 +108,14 @@ class DecisionEngine:
                 details={"field": "user_id"},
             )
         if not normalized_message:
-            raise ValidationException(
-                message="message is required",
-                details={"field": "message"},
-            )
+            if image_path:
+                # A photo without a caption is a valid request: ask for a diagnosis.
+                normalized_message = DEFAULT_IMAGE_MESSAGE
+            else:
+                raise ValidationException(
+                    message="message is required",
+                    details={"field": "message"},
+                )
 
         self._log_start(user_id=normalized_user_id, message=normalized_message)
 

@@ -1,0 +1,23 @@
+# Lightweight set for the offline test suite and CI.
+# The full runtime (TensorFlow, faster-whisper, Streamlit, ...) is in requirements.txt;
+# tests do not need it because heavy models are loaded lazily and services are faked.
+earthengine-api==1.6.15
+fastapi==0.128.8
+firebase_admin==7.5.0
+google-cloud-firestore==2.27.0
+google-genai==1.47.0
+httpx==0.28.1
+joblib==1.5.3
+numpy==2.0.2
+pandas==2.3.3
+pydantic==2.13.4
+pydantic-settings==2.11.0
+python-dotenv==1.2.1
+python-multipart==0.0.20
+python-telegram-bot==22.5
+scikit-learn==1.6.1
+starlette==0.49.3
+uvicorn==0.39.0
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.7

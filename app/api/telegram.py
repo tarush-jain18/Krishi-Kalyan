@@ -34,10 +34,11 @@ import logging
 from typing import Any, Dict, Optional
 
 import httpx
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from telegram import Update
 
 from app.core.config import settings
+from app.core.security import verify_telegram_secret
 from app.engine.decision_engine import decision_engine
 from app.services.expert_service import expert_service
 from app.services.expert_summary import generate_expert_summary
@@ -208,7 +209,7 @@ async def _handle_audio(
 # Webhook
 # ---------------------------------------------------------------------------
 
-@router.post("/telegram/webhook")
+@router.post("/telegram/webhook", dependencies=[Depends(verify_telegram_secret)])
 async def telegram_webhook(request: Request):
     data   = await request.json()
     update = Update.de_json(data, None)

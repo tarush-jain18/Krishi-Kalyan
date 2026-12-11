@@ -26,13 +26,11 @@ class KrishiKalyanException(Exception):
 class GeminiQuotaExceeded(KrishiKalyanException):
     status_code = 429
     error_code = "GEMINI_QUOTA_EXCEEDED"
-    default_message = "Gemini quota exceeded. Please try again later."
 
 
 class GeminiException(KrishiKalyanException):
     status_code = 502
     error_code = "GEMINI_ERROR"
-    default_message = "Gemini service failed to generate a response"
 
 
 class FirestoreException(KrishiKalyanException):
@@ -63,30 +61,29 @@ class ValidationException(KrishiKalyanException):
     status_code = 400
     error_code = "VALIDATION_ERROR"
     default_message = "Invalid request"
-    
+
+
+class AuthenticationException(KrishiKalyanException):
+    status_code = 401
+    error_code = "UNAUTHORIZED"
+    default_message = "Missing or invalid API key"
+
+
+class ServiceNotConfiguredException(KrishiKalyanException):
+    status_code = 503
+    error_code = "NOT_CONFIGURED"
+    default_message = "This endpoint is disabled until its API key is configured"
+
+
+# These two previously passed error_code/status_code to the base __init__,
+# which does not accept them, so raising either one crashed with TypeError.
 class TelegramMediaException(KrishiKalyanException):
-    def __init__(
-        self,
-        message="Telegram media error",
-        details=None,
-    ):
-        super().__init__(
-            message=message,
-            error_code="TELEGRAM_MEDIA_ERROR",
-            status_code=500,
-            details=details,
-        )
+    status_code = 500
+    error_code = "TELEGRAM_MEDIA_ERROR"
+    default_message = "Telegram media error"
 
 
 class TelegramServiceException(KrishiKalyanException):
-    def __init__(
-        self,
-        message="Telegram service error",
-        details=None,
-    ):
-        super().__init__(
-            message=message,
-            error_code="TELEGRAM_SERVICE_ERROR",
-            status_code=500,
-            details=details,
-        )
+    status_code = 500
+    error_code = "TELEGRAM_SERVICE_ERROR"
+    default_message = "Telegram service error"

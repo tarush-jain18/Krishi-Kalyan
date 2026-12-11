@@ -1,51 +1,47 @@
-from typing import Dict, Any
+from typing import Any, Dict, Optional
 
-from app.services.weather.service import weather_service
-from app.services.earth_engine import earth_engine_service
+from app.tools.farm_data import current_ndvi, current_weather
+
+HUMIDITY_FUNGAL = 75
+HUMIDITY_INSECT = 80
+TEMPERATURE_INSECT = 25
+NDVI_STRESS = 0.30
 
 
-def get_pest_risk(
-    district: str,
-    latitude: float,
-    longitude: float,
-    crop: str,
-) -> Dict[str, Any]:
-
-    weather = weather_service.get_current_weather(district)
-
-    crop_health = earth_engine_service.get_crop_health(
-        latitude=latitude,
-        longitude=longitude,
-    )
-
-    humidity = weather.humidity
-    temperature = weather.temperature
-    ndvi = crop_health["ndvi"]
-
+def assess_pest_risk(humidity: float, temperature: float, ndvi: Optional[float]) -> Dict[str, Any]:
+    """Rule-based pest/disease risk from weather and (optional) NDVI."""
     risk = "Low"
     pest = "None"
     reasons = []
 
-    if humidity > 75:
+    if humidity > HUMIDITY_FUNGAL:
         risk = "Medium"
         pest = "Fungal Diseases"
         reasons.append("High humidity favors fungal growth.")
 
-    if humidity > 80 and temperature > 25:
+    if humidity > HUMIDITY_INSECT and temperature > TEMPERATURE_INSECT:
         risk = "High"
         pest = "Aphids / Whiteflies"
         reasons.append("Warm and humid weather increases pest activity.")
 
-    if ndvi < 0.3:
+    if ndvi is not None and ndvi < NDVI_STRESS:
         risk = "High"
         reasons.append("Satellite data indicates stressed vegetation.")
 
+    if ndvi is None:
+        reasons.append("Satellite data unavailable; assessment uses weather only.")
+
+    return {"risk": risk, "likely_pest": pest, "reasons": reasons}
+
+
+def get_pest_risk(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    weather = current_weather(snapshot, "Pest risk")
+    ndvi = current_ndvi(snapshot)
+    result = assess_pest_risk(weather.humidity, weather.temperature, ndvi)
     return {
-        "crop": crop,
-        "risk": risk,
-        "likely_pest": pest,
-        "temperature": temperature,
-        "humidity": humidity,
+        "crop": snapshot.get("crop"),
+        "temperature": weather.temperature,
+        "humidity": weather.humidity,
         "ndvi": ndvi,
-        "reasons": reasons,
+        **result,
     }

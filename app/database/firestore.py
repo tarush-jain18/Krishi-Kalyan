@@ -20,14 +20,21 @@ from typing import Any, Dict, Optional
 from google.cloud.exceptions import GoogleCloudError
 
 from app.core.exceptions import FirestoreException
-from app.database.firebase import db
+from app.database.firebase import firebase_client
 
 logger = logging.getLogger(__name__)
 
 
 class FirestoreService:
     def __init__(self, client: Any = None) -> None:
-        self.client = client or db
+        self._client = client
+
+    @property
+    def client(self) -> Any:
+        # Connect lazily so importing the app does not require Firebase credentials.
+        if self._client is None:
+            self._client = firebase_client.db
+        return self._client
 
     # ------------------------------------------------------------------
     # Original methods — UNCHANGED

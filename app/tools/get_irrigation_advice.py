@@ -1,51 +1,48 @@
-from app.services.weather.service import weather_service
-from app.services.earth_engine import earth_engine_service
+from typing import Any, Dict, Optional
+
+from app.tools.farm_data import current_ndvi, current_weather
+
+RAIN_PROBABILITY_LOW = 30
+TEMPERATURE_HIGH = 32
+NDVI_STRESS = 0.35
 
 
-def get_irrigation_advice(snapshot: dict):
-
-    district = snapshot["district"]
-    latitude = snapshot["latitude"]
-    longitude = snapshot["longitude"]
-    crop = snapshot["crop"]
-
-    weather = weather_service.get_current_weather(district)
-
-    crop_health = earth_engine_service.get_crop_health(
-        latitude,
-        longitude,
-    )
-
-    temperature = weather.temperature
-    rain = weather.rain_probability
-    ndvi = crop_health["ndvi"]
-
+def irrigation_rules(rain_probability: float, temperature: float, ndvi: Optional[float]) -> Dict[str, Any]:
+    """Rule-based irrigation advice from weather and (optional) NDVI."""
     irrigate = False
-    reason = []
+    reasons = []
 
-    if rain < 30:
+    if rain_probability < RAIN_PROBABILITY_LOW:
         irrigate = True
-        reason.append("Low probability of rainfall.")
+        reasons.append("Low probability of rainfall.")
 
-    if temperature > 32:
+    if temperature > TEMPERATURE_HIGH:
         irrigate = True
-        reason.append("High temperature.")
+        reasons.append("High temperature may increase water demand.")
 
-    if ndvi < 0.35:
+    if ndvi is not None and ndvi < NDVI_STRESS:
         irrigate = True
-        reason.append("Satellite indicates stressed vegetation.")
+        reasons.append("Satellite NDVI indicates crop stress.")
 
-    advice = (
-        "Irrigation recommended."
-        if irrigate
-        else "No irrigation needed today."
-    )
+    if not reasons:
+        reasons.append("Weather and satellite data do not indicate immediate irrigation.")
 
     return {
-        "crop": crop,
-        "temperature": temperature,
-        "rain_probability": rain,
+        "irrigate": irrigate,
+        "recommendation": "Irrigation recommended" if irrigate else "No irrigation needed today",
+        "reasons": reasons,
+    }
+
+
+def get_irrigation_advice(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    weather = current_weather(snapshot, "Irrigation advice")
+    ndvi = current_ndvi(snapshot)
+    result = irrigation_rules(weather.rain_probability, weather.temperature, ndvi)
+    return {
+        "crop": snapshot.get("crop") or "Unknown",
+        "temperature": weather.temperature,
+        "humidity": weather.humidity,
+        "rain_probability": weather.rain_probability,
         "ndvi": ndvi,
-        "recommendation": advice,
-        "reason": reason,
+        **result,
     }
